@@ -96,7 +96,7 @@ def validate_task_dir(
         return issues, None, None
 
     meta_path = task_dir / "meta.json"
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
 
     for side, values in (("left", task.left), ("right", task.right)):
         blank = sum(1 for v in values if not v.strip())

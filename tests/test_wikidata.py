@@ -99,7 +99,7 @@ def test_build_gold_is_consistent_and_deterministic(tmp_path):
     assert a == b == ["airport_iata", "singer_birth_name"]
     for name in a:
         for f in ("left.csv", "right.csv", "gt.csv", "meta.json"):
-            assert (tmp_path / "a" / name / f).read_text() == (tmp_path / "b" / name / f).read_text()
+            assert (tmp_path / "a" / name / f).read_text(encoding="utf-8") == (tmp_path / "b" / name / f).read_text(encoding="utf-8")
 
     singers = read_task(tmp_path / "a" / "singer_birth_name", "wikidata")
     assert ("Bob Dylan", "Robert Allen Zimmerman") in singers.gold
@@ -107,7 +107,7 @@ def test_build_gold_is_consistent_and_deterministic(tmp_path):
     assert "Prince Rogers Nelson" not in singers.right  # equals a left value
     assert singers.mismatch_type == "alias"
     assert "박아영" not in singers.right
-    meta = json.loads((tmp_path / "a" / "singer_birth_name" / "meta.json").read_text())
+    meta = json.loads((tmp_path / "a" / "singer_birth_name" / "meta.json").read_text(encoding="utf-8"))
     assert meta["group"] == "people" and meta["raw_sha256"] and meta["query_sha256"]
 
 

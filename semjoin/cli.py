@@ -130,10 +130,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
     matchers = [m for group in args.matchers for m in group]
 
+    llm_settings = None
     if args.llm == "ollama":
-        from semjoin.llm import OllamaClient
+        from semjoin.llm import OllamaClient, parse_switch
 
-        llm_factory = lambda: OllamaClient(model=args.ollama_model, url=args.ollama_url)  # noqa: E731
+        think = parse_switch(args.ollama_think) if args.ollama_think else None
+        client = OllamaClient(model=args.ollama_model, url=args.ollama_url, think=think)
+        llm_settings = client.settings()
+        llm_factory = lambda: client  # noqa: E731
     else:
         from semjoin.llm import FakeLLM
 
@@ -145,16 +149,33 @@ def cmd_run(args: argparse.Namespace) -> int:
         "datasets": args.datasets,
         "split": args.split,
         "llm": args.llm,
-        "ollama_model": args.ollama_model if args.llm == "ollama" else None,
+        "ollama_model": llm_settings["model"] if llm_settings else None,
+        "llm_settings": llm_settings,
         "slice": {"max_tasks_per_type": args.max_tasks_per_type, "max_right": args.max_right},
     }
-    run(tasks, matchers, llm_factory, out_dir, config)
+    if args.resume and args.out is None:
+        print("--resume needs --out <run dir>", file=sys.stderr)
+        return 2
+    try:
+        run(tasks, matchers, llm_factory, out_dir, config, resume=args.resume)
+    except (ValueError, FileExistsError) as e:
+        # A bad spec or a resume that does not match: rerunning will not help (exit 3).
+        print(f"error: {e}", file=sys.stderr)
+        return 3
     print(f"results in {out_dir}")
     if not args.no_summary:
         from semjoin.summarize import summarize
 
         print(summarize(out_dir))
     return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    from semjoin.status import status
+
+    text, code = status(args.run_dir, args.stall_minutes)
+    print(text)
+    return code
 
 
 def cmd_summarize(args: argparse.Namespace) -> int:
@@ -237,9 +258,25 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--llm", choices=["fake", "ollama"], default="fake")
     s.add_argument("--ollama-model", default=None, help="default: $SEMJOIN_OLLAMA_MODEL or qwen2.5:7b")
     s.add_argument("--ollama-url", default=None, help="default: $SEMJOIN_OLLAMA_URL or http://localhost:11434")
+    s.add_argument(
+        "--ollama-think",
+        choices=["on", "off"],
+        default=None,
+        help="reasoning trace of thinking models (Qwen3); use off for them. Default: $SEMJOIN_OLLAMA_THINK or unset",
+    )
     s.add_argument("--out", type=Path, help="run directory (default: runs/<timestamp>)")
+    s.add_argument(
+        "--resume",
+        action="store_true",
+        help="continue the run in --out if it exists (else start it); redoes only missing or failed pairs",
+    )
     s.add_argument("--no-summary", action="store_true")
     s.set_defaults(func=cmd_run)
+
+    s = sub.add_parser("status", help="progress and health checks of a run (exit 0 ok, 1 warning, 2 failure)")
+    s.add_argument("run_dir", type=Path)
+    s.add_argument("--stall-minutes", type=float, default=20.0, help="warn when one pair runs longer than this")
+    s.set_defaults(func=cmd_status)
 
     s = sub.add_parser("summarize", help="aggregate a run directory")
     s.add_argument("run_dir", type=Path)

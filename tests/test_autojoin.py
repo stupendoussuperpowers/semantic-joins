@@ -43,7 +43,7 @@ def test_build_keeps_only_web_tables_and_holds_them_out(tmp_path):
     assert autojoin.build(tmp_path) == ["parks"]  # FF-* tables are skipped
     task = read_task(tmp_path / "autojoin" / "parks", "autojoin")
     assert "Ohio" in task.left and "Iowa" in task.right  # unmatched values kept on both sides
-    meta = json.loads((tmp_path / "autojoin" / "parks" / "meta.json").read_text())
+    meta = json.loads((tmp_path / "autojoin" / "parks" / "meta.json").read_text(encoding="utf-8"))
     assert meta["gold_repaired"] == 1 and meta["gold_dropped"] == 1
 
     assignment = write_manifest(tmp_path / "splits.json", load_tasks(["autojoin"], tmp_path), dev_fraction=0.9)

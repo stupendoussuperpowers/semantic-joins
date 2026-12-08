@@ -14,6 +14,16 @@ Two prompt layouts, chosen per task:
   shortlist of the ``k`` most similar left values (max of char 3-gram and word
   TF-IDF cosine) and the model picks from it.
 
+``full_list_max=450`` covers every code, alias and acronym task in the
+benchmark (the Wikidata tables have up to 401 left values). At 300, those
+tables fell into candidates mode, where a code cannot reach its name, which
+made ``llm`` and ``cascade`` look weak on codes for a reason unrelated to the
+LLM. A 400-value shared prompt measures about 5.3k Qwen tokens with a batch of
+the longest right values, inside ``OllamaClient``'s default context. Larger
+left columns in the benchmark are Auto-FuzzyJoin-style tables where lexical
+shortlists work. The cutoff is a value count, not a size estimate, because
+token counts per character vary 2x across columns (Qwen tokenizes each digit).
+
 The model answers with one JSON object, e.g. ``{"b1": 3, "b2": null}``; a list
 of numbers is accepted for many-to-many matches. Unparseable or out-of-range
 answers are treated as "no match".
@@ -62,7 +72,7 @@ def _as_indices(answer: Any) -> list[int]:
 class LLMMatcher:
     """``llm``: normalized join, then this LLM pass on everything left unmatched."""
 
-    def __init__(self, batch_size: int = 20, k: int = 10, full_list_max: int = 300, n_examples: int = 5):
+    def __init__(self, batch_size: int = 20, k: int = 10, full_list_max: int = 450, n_examples: int = 5):
         self.batch_size = batch_size
         self.k = k
         self.full_list_max = full_list_max
@@ -120,6 +130,8 @@ class LLMMatcher:
                     continue
                 prompt = self.candidates_prompt(left, batch, options, examples)
             answer = parse_json_object(ctx.llm.complete(prompt, system=SYSTEM).text)
+            if not answer:
+                ctx.count("llm_bad_replies")  # no JSON object in the reply
             for i, (r, opts) in enumerate(zip(batch, options), 1):
                 for n in _as_indices(answer.get(f"b{i}", answer.get(str(i)))):
                     if 1 <= n <= len(opts):

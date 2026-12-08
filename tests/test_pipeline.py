@@ -46,7 +46,7 @@ def test_raw_cache_fetches_once_and_verifies(tmp_path):
     assert entry["url"] == "http://example/a" and entry["bytes"] == 13
     assert cache.verify() == []
 
-    cache.path("a/left.csv").write_text("tampered")
+    cache.path("a/left.csv").write_text("tampered", encoding="utf-8")
     assert cache.verify() == ["src/a/left.csv: sha256 mismatch"]
     cache.fetch("a/left.csv", "http://example/a", getter=getter, refresh=True)
     assert cache.verify() == [] and len(calls) == 2
@@ -70,7 +70,7 @@ def test_autofj_fetch_then_build_offline(tmp_path):
     assert autofj.build(tmp_path) == ["ToyFilm"]
     task_dir = tmp_path / "autofj" / "ToyFilm"
     assert (task_dir / "gt.csv").read_bytes() == (src / "gt.csv").read_bytes()
-    assert json.loads((task_dir / "meta.json").read_text())["commit"] == autofj.COMMIT
+    assert json.loads((task_dir / "meta.json").read_text(encoding="utf-8"))["commit"] == autofj.COMMIT
 
 
 # --- validate --------------------------------------------------------------
@@ -106,7 +106,7 @@ def test_validate_flags_problems(data):
 
 def test_validate_catches_tampered_raw_cache(data):
     RawCache(data, "src").put("f.csv", b"abc")
-    (data / "raw" / "src" / "f.csv").write_text("xyz")
+    (data / "raw" / "src" / "f.csv").write_text("xyz", encoding="utf-8")
     report = validate(data, ALL, None, min_right=3)
     assert [str(i) for i in report.errors] == ["ERROR raw: src/f.csv: sha256 mismatch"]
 
@@ -184,9 +184,9 @@ def test_cli_build_validate_run_on_slice(data, tmp_path):
          "--max-tasks-per-type", "1", "--max-right", "5", "--out", str(out), "--no-summary"]
     )
     assert rc == 0
-    config = json.loads((out / "config.json").read_text())
+    config = json.loads((out / "config.json").read_text(encoding="utf-8"))
     assert config["slice"] == {"max_tasks_per_type": 1, "max_right": 5}
-    rows = [json.loads(l) for l in (out / "results.jsonl").read_text().splitlines()]
+    rows = [json.loads(l) for l in (out / "results.jsonl").read_text(encoding="utf-8").splitlines()]
     assert rows and all(r["error"] is None for r in rows)
     assert all(r["n_right"] <= 5 for r in rows)
     # one task per (dataset, type) group among the fixtures plus the freshly built mapping tasks

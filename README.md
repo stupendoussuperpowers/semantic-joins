@@ -3,6 +3,46 @@
 Evaluation harness for semantic join strategies: dataset loading, dev/test
 splits, quality and cost metrics, and result summaries.
 
+## Reproducing the results
+
+The full results come from four runs, all using `qwen3.6:35b-a3b` with
+thinking off, served locally by Ollama (default `http://localhost:11434`).
+Run these commands from the repo root in bash (Git Bash on Windows).
+
+```sh
+# 1. Environment, model and data
+uv sync --extra dev --extra plot
+ollama pull qwen3.6:35b-a3b
+uv run semjoin download-autofj      # data/wikidata and data/nyc are committed
+uv run semjoin download-autojoin
+uv run semjoin build-mapping
+uv run semjoin validate --strict    # splits.json is committed; do not re-split
+uv run pytest
+
+# 2. Runs (times on one RTX 5080)
+scripts/e1_dev.sh                                                 # dev, all matchers     -> runs/e1-dev          (~4 h)
+OUT=runs/h1-dev MATCHERS="hybrid;cascade" scripts/e1_dev.sh       # dev, hybrid           -> runs/h1-dev          (~35 min)
+SPLIT=test OUT=runs/e4-test scripts/e1_dev.sh                     # test, all matchers    -> runs/e4-test         (~14 h)
+SPLIT=test OUT=runs/e5-hybrid-test MATCHERS="hybrid" scripts/e1_dev.sh  # test, hybrid    -> runs/e5-hybrid-test  (~1 h)
+
+# 3. Result tables (Markdown) and the cost-quality figure
+uv run python scripts/report_numbers.py runs/e4-test runs/e5-hybrid-test --fig runs/cost_quality_test.png
+uv run python scripts/report_numbers.py runs/e1-dev runs/h1-dev
+```
+
+- **Restarting:** each run can be restarted. If a run stops (crash, Ctrl-C,
+  reboot), rerun the same command: it redoes only the missing or failed
+  (task, matcher) pairs. It also restarts itself if Ollama goes away.
+- **Checking progress:** `uv run semjoin status runs/<name>` shows progress
+  and health checks at any time. The full log is in `runs/<name>.log`.
+- **Outputs:** each run writes `summary.md`, `routing.md` and `tune.md` to its
+  folder (see [Running](#running)).
+- **Expected variation:** the LLM is not fully deterministic even at
+  temperature 0, so expect per-task F1 differences of about 0.001 on
+  average.
+- **Code version:** `runs/` is gitignored. Each run's `config.json` records
+  the git commit, and `code.diff` holds any uncommitted changes it ran with.
+
 ## Setup
 
 ```sh
@@ -29,6 +69,24 @@ for each dataset.
 `splits.json` is append-only: rerunning `split` only assigns tasks that are
 not in it yet, stratified by dataset and mismatch type.
 
+## Checking the setup (E0)
+
+Before a full run, check the environment, data and LLM end to end:
+
+```sh
+pytest                                       # all tests pass
+semjoin validate --strict                    # data present, splits complete (known warnings: few distractors, small tasks)
+STRATS="acronym:residual=true;llm_gen:residual=true;transform:residual=true;autofj:residual=true;llm"
+semjoin run --split dev --out runs/e0-fake-dev --matchers "exact;normalized;fuzzy;router;cascade;$STRATS"
+semjoin summarize runs/e0-fake-dev --router router --strategies "$STRATS" && semjoin tune runs/e0-fake-dev
+semjoin run --split dev --max-tasks-per-type 1 --max-right 40 --llm ollama --ollama-model <model> \
+    --ollama-think off --out runs/e0-smoke --matchers "normalized;router;cascade;$STRATS"
+```
+
+The fake-LLM run checks the pipeline (0 errors expected; LLM strategies find
+nothing). The small real-LLM run checks prompts, parsing and cost accounting
+before the hours-long full runs.
+
 ## Running
 
 ```sh
@@ -41,6 +99,12 @@ semjoin summarize runs/<id> --router router --strategies "..."   # see Routing b
 
 `--matchers` takes specs separated by `;`; arguments after `:` are passed to
 the matcher's constructor. `--llm fake` (the default) uses an offline stub.
+With `--llm ollama`, the context window defaults to 16384 tokens
+(`SEMJOIN_OLLAMA_NUM_CTX`), and a warning is printed if a prompt and reply
+fill it. For thinking models such as Qwen3, pass `--ollama-think off`
+(or `SEMJOIN_OLLAMA_THINK=off`): with thinking on, one batch can take minutes
+and over 10k completion tokens, all counted as cost. `config.json` records the
+resolved model, URL, context size and thinking setting.
 `--max-tasks-per-type N` and `--max-right N` run a small, fixed slice (at most
 N tasks per dataset and mismatch type, N right values per task) for a quick
 check before a full run.
@@ -67,6 +131,10 @@ Baselines: `exact`, `normalized`, `fuzzy`. Strategies: `autofj`, `transform`,
 `acronym`, `llm_gen`, `llm`, `cascade`. Each strategy runs a normalized join, then
 its own method, then (with `residual=true`) an LLM pass on what's left; see `semjoin/matchers/`.
 `router` profiles each column pair and runs one of these strategies; see [Routing](#routing).
+`hybrid` runs every cheap strategy as `cascade` does, then profiles what is left and
+routes only the LLM step: none (nothing left, or at least `skip_coverage`=0.95 of the
+right values matched), the residual pass, or for code-like columns `code_step`
+(`llm`, the default, or `llm_gen`); see `semjoin/matchers/hybrid.py`.
 
 Examples:
 ```sh

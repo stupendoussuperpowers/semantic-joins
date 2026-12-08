@@ -105,7 +105,7 @@ TABLES: dict[str, Table] = {
 
 
 def query_text(table: str) -> str:
-    return (QUERY_DIR / f"{table}.rq").read_text()
+    return (QUERY_DIR / f"{table}.rq").read_text(encoding="utf-8")
 
 
 def endpoint_query(query: str, endpoint: str) -> str:
@@ -163,7 +163,7 @@ def fetch(
         start = time.monotonic()
         url = f"{ENDPOINTS[endpoint]}?{urllib.parse.urlencode({'query': endpoint_query(query, endpoint)})}"
         path = cache.fetch(rel, url, refresh=True, getter=getter)
-        n_rows = len(json.loads(path.read_text())["results"]["bindings"])
+        n_rows = len(json.loads(path.read_text(encoding="utf-8"))["results"]["bindings"])
         print(f"{tag}: {n_rows} rows in {time.monotonic() - start:.0f}s", file=sys.stderr, flush=True)
         _pin_query(cache, name, queries[name], endpoint)  # right away, so an interrupted run keeps it
         if pause and i + 1 < len(names):
@@ -180,7 +180,7 @@ def _pin_query(cache: RawCache, name: str, query_sha: str, endpoint: str) -> Non
 
 
 def _rows(cache: RawCache, name: str) -> list[dict[str, str]]:
-    bindings = json.loads(cache.require(f"{name}.json").read_text())["results"]["bindings"]
+    bindings = json.loads(cache.require(f"{name}.json").read_text(encoding="utf-8"))["results"]["bindings"]
     return [{k: v["value"].strip() for k, v in b.items()} for b in bindings]
 
 

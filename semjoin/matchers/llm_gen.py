@@ -101,6 +101,8 @@ class LLMGenerateMatcher:
         for start in range(0, len(src), self.batch_size):
             batch = src[start : start + self.batch_size]
             answer = parse_json_object(ctx.llm.complete(self.prompt(batch, examples, samples), system=SYSTEM).text)
+            if not answer:
+                ctx.count("llm_bad_replies")  # no JSON object in the reply
             for i, v in enumerate(batch, 1):
                 out = answer.get(str(i))
                 if isinstance(out, str) and out.strip():

@@ -24,7 +24,7 @@ ALL = "ALL"
 
 
 def load_results(run_dir: Path) -> list[dict[str, Any]]:
-    with (run_dir / "results.jsonl").open() as f:
+    with (run_dir / "results.jsonl").open(encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
 
 
@@ -126,7 +126,7 @@ def to_markdown(rows: Iterable[dict[str, Any]]) -> str:
 def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
-    with path.open("w", newline="") as f:
+    with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -170,7 +170,7 @@ def summarize(run_dir: Path, router: str | None = None, strategies: list[str] | 
             f"router_f1={_fmt(res['router_f1'])} oracle_f1={_fmt(res['oracle_f1'])}\n\n"
             + to_markdown(res["rows"])
         )
-        (run_dir / "routing.md").write_text(routing_md)
+        (run_dir / "routing.md").write_text(routing_md, encoding="utf-8")
         profiles = {
             f"{r['dataset']}/{r['task_id']}": r["annotations"].get("profile", {}) for r in records if r["matcher"] == router
         }
@@ -181,6 +181,6 @@ def summarize(run_dir: Path, router: str | None = None, strategies: list[str] | 
             [{**row, **{k: profiles.get(row["task"], {}).get(k) for k in fields}} for row in res["rows"]],
         )
         report += "\n" + routing_md
-    (run_dir / "summary.md").write_text(report)
+    (run_dir / "summary.md").write_text(report, encoding="utf-8")
     plot_cost_quality(run_dir / "cost_quality.png", ds_rows)
     return report

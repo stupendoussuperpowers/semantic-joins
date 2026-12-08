@@ -99,10 +99,10 @@ def write_manifest(
             },
             indent=1,
         )
-        + "\n"
+        + "\n", encoding="utf-8"
     )
     return assignment
 
 
 def load_manifest(path: Path) -> dict[str, str]:
-    return json.loads(path.read_text())["tasks"]
+    return json.loads(path.read_text(encoding="utf-8"))["tasks"]

@@ -39,12 +39,12 @@ def test_build_derives_gold_from_the_data(tmp_path):
     acr = read_task(out / "agency_acronym", "nyc")
     assert acr.gold == {("Department of Consumer and Worker Protection", r) for r in ("DCWP", "DCA")}
     assert "Mayor's Advance Team" in acr.left  # unmatched kept
-    assert json.loads((out / "nta_code" / "meta.json").read_text())["mismatch_type"] == "code"
+    assert json.loads((out / "nta_code" / "meta.json").read_text(encoding="utf-8"))["mismatch_type"] == "code"
 
     school = read_task(out / "school_name", "nyc")
     # a reused DBN with no word in common is dropped
     assert school.gold == {("FOOD AND FINANCE HIGH SCHOOL", "FOOD AND FNANCE HS")}
-    assert json.loads((out / "school_name" / "meta.json").read_text())["gold_dropped"] == 1
+    assert json.loads((out / "school_name" / "meta.json").read_text(encoding="utf-8"))["gold_dropped"] == 1
 
     addr = read_task(out / "building_address", "nyc")
     assert len(addr.left) == nyc.N_BUILDINGS + nyc.N_DISTRACTOR_BUILDINGS

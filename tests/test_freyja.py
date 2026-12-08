@@ -57,4 +57,4 @@ def test_fetch_then_rank_candidates(tmp_path):
 
     out = tmp_path / "cands.csv"
     freyja.write_candidates(cands, out)
-    assert len(list(csv.DictReader(out.open()))) == 3
+    assert len(list(csv.DictReader(out.open(encoding="utf-8")))) == 3

@@ -55,7 +55,7 @@ def test_run_records_cost_and_errors(tmp_path, monkeypatch):
     llm = FakeLLM(lambda p: "United Kingdom" if p.endswith("UK") else "none")
     out = run([TASK], ["normalized", "echo", "broken"], lambda: llm, tmp_path / "run")
 
-    records = {r["matcher"]: r for r in map(json.loads, (out / "results.jsonl").read_text().splitlines())}
+    records = {r["matcher"]: r for r in map(json.loads, (out / "results.jsonl").read_text(encoding="utf-8").splitlines())}
     echo = records["echo"]
     assert echo["llm_calls"] == 3
     assert echo["stage_llm_calls"] == {"llm_residual": 3}
@@ -65,7 +65,7 @@ def test_run_records_cost_and_errors(tmp_path, monkeypatch):
     assert echo["annotations"] == {"strategy": "normalized"}
     assert records["broken"]["error"] and "boom" in records["broken"]["error"]
 
-    errors = [json.loads(l) for l in (out / "errors.jsonl").read_text().splitlines()]
+    errors = [json.loads(l) for l in (out / "errors.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {"matcher": "echo", "false_negatives": [["France", "Frnace"]]}.items() <= errors[1].items()
 
     report = summarize(out, router="echo", strategies=["normalized"])

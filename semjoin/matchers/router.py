@@ -46,6 +46,15 @@ STRATEGIES: dict[str, Callable[[], Any]] = {
 }
 
 
+def is_code_like(p: Profile, code_len: float = 4.0, code_uniformity: float = 0.8) -> bool:
+    """The ``code`` rule: the side with shorter values is short and uniformly shaped (DE <-> Germany)."""
+    if p.left_len <= p.right_len:
+        short_len, short_uniformity = p.left_len, p.left_uniformity
+    else:
+        short_len, short_uniformity = p.right_len, p.right_uniformity
+    return short_len <= code_len and short_uniformity >= code_uniformity
+
+
 def strategy_spec(name: str, residual: bool = True) -> str:
     """The spec under which strategy ``name`` runs on its own the way the router runs it."""
     return f"{name}:residual=true" if residual and name != "llm" else name
@@ -86,13 +95,9 @@ class RouterMatcher:
 
     def route(self, p: Profile) -> tuple[str, str]:
         """(rule that fired, strategy name) for a profile."""
-        if p.left_len <= p.right_len:
-            short_len, short_uniformity = p.left_len, p.left_uniformity
-        else:
-            short_len, short_uniformity = p.right_len, p.right_uniformity
         rules = (
             ("acronym", p.acronym_rate >= self.acronym_min, "acronym"),
-            ("code", short_len <= self.code_len and short_uniformity >= self.code_uniformity, "llm_gen"),
+            ("code", is_code_like(p, self.code_len, self.code_uniformity), "llm_gen"),
             ("reorder", p.token_set_equal >= self.reorder_min, "transform"),
             ("typo", p.qgram_cos >= self.typo_cos, "autofj"),
         )

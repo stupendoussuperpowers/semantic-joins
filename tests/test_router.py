@@ -153,6 +153,6 @@ def test_summarize_router_against_its_strategies(tmp_path):
     for row in res["rows"]:
         assert row["chosen"] in specs
         assert row["router_f1"] == f1[(row["task"].split("/", 1)[1], row["chosen"])]
-    with (out / "routing.csv").open() as f:
+    with (out / "routing.csv").open(encoding="utf-8") as f:
         header = next(csv.reader(f))
     assert {"rule", "qgram_cos", "acronym_rate"} <= set(header)

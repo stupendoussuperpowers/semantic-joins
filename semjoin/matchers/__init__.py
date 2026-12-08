@@ -14,6 +14,7 @@ from semjoin.matchers.acronym import AcronymMatcher
 from semjoin.matchers.autofj import AutoFuzzyJoinMatcher
 from semjoin.matchers.baselines import ExactMatcher, NormalizedMatcher, QgramFuzzyMatcher
 from semjoin.matchers.cascade import CascadeMatcher
+from semjoin.matchers.hybrid import HybridMatcher
 from semjoin.matchers.llm_gen import LLMGenerateMatcher
 from semjoin.matchers.llm_residual import LLMMatcher
 from semjoin.matchers.router import RouterMatcher
@@ -35,6 +36,8 @@ MATCHERS: dict[str, Callable[..., Matcher]] = {
     "cascade": CascadeMatcher,
     # Profiles the column pair and runs one routing-table strategy (RQ1, RQ2).
     "router": RouterMatcher,
+    # All cheap strategies, then an LLM step chosen from the profile (RQ2).
+    "hybrid": HybridMatcher,
 }
 
 def _parse_value(raw: str) -> Any:

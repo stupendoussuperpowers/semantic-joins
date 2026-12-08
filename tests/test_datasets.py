@@ -19,7 +19,7 @@ def test_pairdir_roundtrip(tmp_path):
 def test_gold_must_reference_columns(tmp_path):
     write_task(tmp_path / "t", ["a"], ["b"], [("a", "b")])
     gt = tmp_path / "t" / "gt.csv"
-    gt.write_text(gt.read_text() + "9,zzz,0,b\n")
+    gt.write_text(gt.read_text() + "9,zzz,0,b\n", encoding="utf-8")
     with pytest.raises(ValueError, match="not in left/right"):
         read_task(tmp_path / "t", "x")
 
@@ -29,7 +29,7 @@ def test_mapping_build_is_deterministic(tmp_path):
     build(tmp_path / "b", seed=1)
     for task_dir in (tmp_path / "a").iterdir():
         for f in ("left.csv", "right.csv", "gt.csv"):
-            assert (task_dir / f).read_text() == (tmp_path / "b" / task_dir.name / f).read_text()
+            assert (task_dir / f).read_text(encoding="utf-8") == (tmp_path / "b" / task_dir.name / f).read_text(encoding="utf-8")
     task = read_task(tmp_path / "a" / "country_alpha2", "mapping")
     assert "Germany" in task.left
     assert all(len(code) == 2 for _, code in task.gold)

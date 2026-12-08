@@ -46,13 +46,13 @@ class RawCache:
 
     def manifest(self) -> dict[str, Any]:
         if self._manifest_path.exists():
-            return json.loads(self._manifest_path.read_text())
+            return json.loads(self._manifest_path.read_text(encoding="utf-8"))
         return {"files": {}, "pinned": {}}
 
     def _write_manifest(self, manifest: dict[str, Any]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         manifest["files"] = dict(sorted(manifest["files"].items()))
-        self._manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
+        self._manifest_path.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
 
     def pin(self, **values: Any) -> None:
         """Record what version of the source the cache holds (commit, query date, ...)."""

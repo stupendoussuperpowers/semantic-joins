@@ -15,26 +15,34 @@ from semjoin.matchers.transform import TransformMatcher
 from semjoin.matchers.utils_matching import normalize_first, unmatched
 
 
+def cheap_steps(task: JoinTask, ctx: RunContext) -> tuple[set[Pair], list[str], dict[str, int]]:
+    """normalize -> autofj -> transform -> acronym, no LLM.
+
+    Returns the pairs, the right values still unmatched and the pairs each step added.
+    """
+    pairs, remaining = normalize_first(task, ctx)
+    added = {"normalize": len(pairs)}
+    for name, matcher in (
+        ("autofj", AutoFuzzyJoinMatcher()),
+        ("transform", TransformMatcher()),
+        ("acronym", AcronymMatcher()),
+    ):
+        if not remaining:
+            break
+        with ctx.stage(name):
+            new = matcher.find_pairs(list(task.left), remaining, ctx, pairs)
+        added[name] = len(new)
+        pairs |= new
+        remaining = unmatched(task.right, pairs)
+    return pairs, remaining, added
+
+
 class CascadeMatcher:
     def __init__(self, residual: bool = True):
         self.residual = residual
-        self.strategies = [
-            ("autofj", AutoFuzzyJoinMatcher()),
-            ("transform", TransformMatcher()),
-            ("acronym", AcronymMatcher()),
-        ]
 
     def match(self, task: JoinTask, ctx: RunContext) -> set[Pair]:
-        pairs, remaining = normalize_first(task, ctx)
-        added = {"normalize": len(pairs)}
-        for name, matcher in self.strategies:
-            if not remaining:
-                break
-            with ctx.stage(name):
-                new = matcher.find_pairs(list(task.left), remaining, ctx, pairs)
-            added[name] = len(new)
-            pairs |= new
-            remaining = unmatched(task.right, pairs)
+        pairs, _, added = cheap_steps(task, ctx)
         if self.residual:
             before = len(pairs)
             pairs = add_residual(task, ctx, pairs)

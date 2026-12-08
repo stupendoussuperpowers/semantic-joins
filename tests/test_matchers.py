@@ -126,6 +126,16 @@ def test_llm_residual_candidates():
     assert ctx.annotations["llm_residual_mode"] == "candidates"
 
 
+def test_llm_residual_lists_400_value_column():
+    # The Wikidata code tables have ~400 left values; a code must still reach its name.
+    left = COUNTRIES + [f"Filler {i}" for i in range(400 - len(COUNTRIES))]
+    gold = {(l, r) for r, l in CODES.items()}
+    llm = FakeLLM(oracle_residual({r: l for l, r in gold}))
+    pairs, ctx = run("llm", task(left, list(CODES), gold), llm)
+    assert pairs == gold
+    assert ctx.annotations["llm_residual_mode"] == "shared"
+
+
 def test_llm_gen_generates_and_joins():
     def respond(prompt):
         import json

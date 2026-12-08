@@ -33,7 +33,7 @@ def read_task(task_dir: Path, dataset: str) -> JoinTask:
     if bad:
         raise ValueError(f"{task_dir}: {len(bad)} gold pairs not in left/right, e.g. {bad[0]!r}")
     meta_path = task_dir / "meta.json"
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     return JoinTask(
         dataset=dataset,
         task_id=task_dir.name,
@@ -71,4 +71,4 @@ def write_task(
         for l, r in sorted(set(gold)):
             w.writerow([left_ids[l], l, right_ids[r], r])
     if meta:
-        (task_dir / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+        (task_dir / "meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")

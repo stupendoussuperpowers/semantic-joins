@@ -60,7 +60,7 @@ def test_objectives_and_errors():
 
 
 def test_tune_report_from_a_run_dir(tmp_path):
-    (tmp_path / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in run_records()))
+    (tmp_path / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in run_records()), encoding="utf-8")
     report = tune(tmp_path, grid={"typo_cos": [0.5]})
     assert "tasks=2 skipped=0 settings=1" in report and "| perfect routing |" in report
 

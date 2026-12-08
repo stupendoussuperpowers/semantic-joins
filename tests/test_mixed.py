@@ -28,13 +28,13 @@ def test_build_is_deterministic_and_skips_missing_wikidata(tmp_path):
     assert a == b and "mixed_country" in a and "mixed_airports" not in a
     for task_id in a:
         for f in ("left.csv", "right.csv", "gt.csv", "meta.json"):
-            assert (tmp_path / "a" / task_id / f).read_text() == (tmp_path / "b" / task_id / f).read_text()
+            assert (tmp_path / "a" / task_id / f).read_text(encoding="utf-8") == (tmp_path / "b" / task_id / f).read_text(encoding="utf-8")
 
 
 def test_built_tasks_record_their_mix(tmp_path):
     for task_id in mixed.build(tmp_path, tmp_path / "out"):
         task = read_task(tmp_path / "out" / task_id, "mixed")
-        meta = json.loads((tmp_path / "out" / task_id / "meta.json").read_text())
+        meta = json.loads((tmp_path / "out" / task_id / "meta.json").read_text(encoding="utf-8"))
         assert task.mismatch_type == "mixed"
         assert sum(meta["type_mix"].values()) == len(task.gold)
         assert len(meta["type_mix"]) >= 2

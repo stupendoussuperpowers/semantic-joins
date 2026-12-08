@@ -40,7 +40,7 @@ def fetch(data_root: Path, names: list[str] | None = None, refresh: bool = False
     tree_path = cache.fetch(
         TREE, f"https://api.github.com/repos/{REPO}/git/trees/{COMMIT}?recursive=1", refresh=refresh, **kw
     )
-    names = names or _task_names(json.loads(tree_path.read_text()))
+    names = names or _task_names(json.loads(tree_path.read_text(encoding="utf-8")))
     for name in names:
         for f in FILES:
             url = f"https://raw.githubusercontent.com/{REPO}/{COMMIT}/{BENCHMARK_PATH}/{name}/{f}"
@@ -51,7 +51,7 @@ def fetch(data_root: Path, names: list[str] | None = None, refresh: bool = False
 def build(data_root: Path, out_dir: Path | None = None, names: list[str] | None = None) -> list[str]:
     cache = RawCache(data_root, SOURCE)
     out_dir = out_dir or data_root / SOURCE
-    names = names or _task_names(json.loads(cache.require(TREE).read_text()))
+    names = names or _task_names(json.loads(cache.require(TREE).read_text(encoding="utf-8")))
     for name in names:
         task_dir = out_dir / name
         task_dir.mkdir(parents=True, exist_ok=True)
@@ -67,5 +67,5 @@ def build(data_root: Path, out_dir: Path | None = None, names: list[str] | None 
             "type_mix": type_mix,
             "type_tagger": "semjoin.datasets.tagging",
         }
-        (task_dir / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+        (task_dir / "meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     return names

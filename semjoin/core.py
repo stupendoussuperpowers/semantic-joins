@@ -59,6 +59,8 @@ class RunContext:
         self.prompt_tokens: dict[str, int] = defaultdict(int)
         self.completion_tokens: dict[str, int] = defaultdict(int)
         self.annotations: dict[str, Any] = {}
+        # Health counters, e.g. llm_bad_replies, llm_context_full; checked by `semjoin status`.
+        self.counters: dict[str, int] = defaultdict(int)
         self.llm = CountingLLM(llm, self)
         self._current = UNSTAGED
         self._since = time.perf_counter()
@@ -89,6 +91,10 @@ class RunContext:
         accuracy can be computed by ``semjoin summarize --router``.
         """
         self.annotations.update(values)
+
+    def count(self, name: str, n: int = 1) -> None:
+        """Add to a health counter (recorded per result as ``counters``)."""
+        self.counters[name] += n
 
     def finish(self) -> None:
         self._charge()
